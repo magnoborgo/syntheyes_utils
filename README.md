@@ -12,6 +12,7 @@ Syntheyes Utils is a collection of scripts (sizzle/python) that I developed to i
 **change tracker color** - change tracker colors with a shortcut<br>
 ** hide meshes ** - creates a keyboard shortcut to show/hide selected meshes<br>
 ** Auto World Size ** - adjusts world size to the farthest tracker.<br>
+** mb_nuke_tracker4_exporter ** - export solved trackers as Nuke 2D Tracker node (Tracker4)
 
 #### Installation:
 Most of the time... just drop scripts inside your user script folder. (Syntheyes Menu > Script > User script folder)
@@ -25,7 +26,3 @@ If you want scripts for Syntheyes I would love to help (Python/Sizzle automation
 
 If you want to thank or sponsor the project:<br>
 [Paypal](https://www.paypal.com/paypalme/MBORGO)<br>
-```
-btc 3D1AFabS93fYeyH2NDjzo37GSRhd9DVfWa
-ltc LTT8Gj8nnwBCEGAcapjfLy9EyZtiu6Ntqh
-```
