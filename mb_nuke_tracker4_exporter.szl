@@ -1,0 +1,207 @@
+//SIZZLEX .nk Nuke 2D Tracker Exporter
+@[
+//
+// Export Syntheyes trackers as a native Nuke Tracker4 node.
+// Coordinates are converted from Syntheyes normalized camera coordinates
+// (u: -1..1 left/right, v: -1..1 bottom/top) to Nuke image pixels
+// (origin at the top-left).
+//
+// Missing samples are not invented before the first valid sample. Once a
+// tracker has a valid sample, missing samples hold its last valid position.
+//
+// Created by Magno Borgo - Boundary Visual Effects
+	
+
+CRLF = "\n"
+workarea = 2
+userStart = Scene.startFrame
+tracks2D = 1
+tracks3D = 0
+suffix = "_3D"
+extras = 1
+subsample = 1
+
+if(1)
+    dlg = NewDialog("nuketrk4")
+    dlg.Choice("workarea", "Timeline setup", workarea)
+    dlg.AddChoice("workarea", "0", "Active part")
+    dlg.AddChoice("workarea", "1", "Entire shot")
+    dlg.AddChoice("workarea", "2", "Match frames")
+    dlg.Int("userStart", "Starting frame#", -10000000, Scene.startFrame, 100000000)
+    dlg.StartRadio("which", "Which trackers to export")
+    dlg.Radio("sel", "Selected", 0)
+    dlg.Radio("exp", "Exportable", 1)
+    dlg.Check("tracks2D", "2-D Tracks", 1)
+    dlg.Check("tracks3D", "3-D Tracks", 0)
+    dlg.String("suffix", "Suffix for 3-D", "_3D")
+    dlg.Check("extras", "Helper Points", 1)
+    dlg.Int("subsample", "Subsampling factor", 1, 1, 8)
+    dlg.Show()
+    workarea = dlg.workarea
+    userStart = dlg.userStart
+    tracks2D = dlg.tracks2D
+    tracks3D = dlg.tracks3D
+    suffix = dlg.suffix
+    extras = dlg.extras
+    subsample = dlg.subsample
+end
+
+obj = Scene.activeObj
+cam = obj.cam
+shot = obj.shot
+start = shot.start
+stop = shot.stop
+wid = shot.width * subsample
+hei = shot.height * subsample
+if (workarea == 2)
+    frmoff = shot.frameFirstOffset
+elseif (workarea == 1)
+    frmoff = userStart
+else
+    frmoff = userStart - start
+end
+outStart = start + frmoff
+
+// Count selected trackers. The exporter intentionally uses the current
+// selection so that unrelated trackers are not added to the Nuke node.
+ntrk = 0
+for (tk in Scene.activeObj.trk)
+	if ((tk.isExported && dlg.exp) || (tk.isSel && dlg.sel))
+	if (tracks2D)
+	    ntrk += 1
+	end
+	if (tracks3D && tk.isSolved)
+	    ntrk += 1
+	end
+	end
+end
+
+if (ntrk == 0)
+    Message("Select at least one tracker before exporting.")
+    return
+end
+
+// Nuke script preamble and Tracker4 knob schema.
+"version 15.1 v5" CRLF
+"Tracker4 {" CRLF
+"tracks { { 1 31 " ntrk " }" CRLF
+"{ { 5 1 20 enable e 1 }" CRLF
+"{ 3 1 75 name name 1 }" CRLF
+"{ 2 1 58 track_x track_x 1 }" CRLF
+"{ 2 1 58 track_y track_y 1 }" CRLF
+"{ 2 1 63 offset_x offset_x 1 }" CRLF
+"{ 2 1 63 offset_y offset_y 1 }" CRLF
+"{ 4 1 27 T T 1 }" CRLF
+"{ 4 1 27 R R 1 }" CRLF
+"{ 4 1 27 S S 1 }" CRLF
+"{ 2 0 45 error error 1 }" CRLF
+"{ 1 1 0 error_min error_min 1 }" CRLF
+"{ 1 1 0 error_max error_max 1 }" CRLF
+"{ 1 1 0 pattern_x pattern_x 1 }" CRLF
+"{ 1 1 0 pattern_y pattern_y 1 }" CRLF
+"{ 1 1 0 pattern_r pattern_r 1 }" CRLF
+"{ 1 1 0 pattern_t pattern_t 1 }" CRLF
+"{ 1 1 0 search_x search_x 1 }" CRLF
+"{ 1 1 0 search_y search_y 1 }" CRLF
+"{ 1 1 0 search_r search_r 1 }" CRLF
+"{ 1 1 0 search_t search_t 1 }" CRLF
+"{ 2 1 0 key_track key_track 1 }" CRLF
+"{ 2 1 0 key_search_x key_search_x 1 }" CRLF
+"{ 2 1 0 key_search_y key_search_y 1 }" CRLF
+"{ 2 1 0 key_search_r key_search_r 1 }" CRLF
+"{ 2 1 0 key_search_t key_search_t 1 }" CRLF
+"{ 2 1 0 key_track_x key_track_x 1 }" CRLF
+"{ 2 1 0 key_track_y key_track_y 1 }" CRLF
+"{ 2 1 0 key_track_r key_track_r 1 }" CRLF
+"{ 2 1 0 key_track_t key_track_t 1 }" CRLF
+"{ 2 1 0 key_centre_offset_x key_centre_offset_x 1 }" CRLF
+"{ 2 1 0 key_centre_offset_y key_centre_offset_y 1 }" CRLF
+"}" CRLF
+"{" CRLF
+
+for (tk in Scene.activeObj.trk)
+	if ((tk.isExported && dlg.exp) || (tk.isSel && dlg.sel))
+	if (tracks2D)
+	    export3D = 0
+	    " { {curve K x" outStart " 1} \"" tk.nm "\" {curve"
+	started = 0
+	lastx = 0
+	for (frame = start; frame <= stop; frame++)
+	    if (MapC(tk))
+		lastx = mapx
+		started = 1
+	    end
+	    if (started)
+		printf(" x%d %.6f", frame+frmoff, lastx)
+	    end
+	end
+	"} {curve"
+	started = 0
+	lasty = 0
+	for (frame = start; frame <= stop; frame++)
+	    if (MapC(tk))
+		lasty = mapy
+		started = 1
+	    end
+	    if (started)
+		printf(" x%d %.6f", frame+frmoff, lasty)
+	    end
+	end
+	"} {curve K x" outStart " 0} {curve K x" outStart " 0} 1 0 0 {curve x" outStart " 0} 1 0 -32 -32 32 32 -22 -22 22 22 {} {} {} {} {} {} {} {} {} {} {} }" CRLF
+	end
+	if (tracks3D && tk.isSolved)
+	    export3D = 1
+	    " { {curve K x" outStart " 1} \"" tk.nm suffix "\" {curve"
+	started = 0
+	lastx = 0
+	for (frame = start; frame <= stop; frame++)
+	    if (MapC(tk))
+		lastx = mapx
+		started = 1
+	    end
+	    if (started)
+		printf(" x%d %.6f", frame+frmoff, lastx)
+	    end
+	end
+	"} {curve"
+	started = 0
+	lasty = 0
+	for (frame = start; frame <= stop; frame++)
+	    if (MapC(tk))
+		lasty = mapy
+		started = 1
+	    end
+	    if (started)
+		printf(" x%d %.6f", frame+frmoff, lasty)
+	    end
+	end
+	"} {curve K x" outStart " 0} {curve K x" outStart " 0} 1 0 0 {curve x" outStart " 0} 1 0 -32 -32 32 32 -22 -22 22 22 {} {} {} {} {} {} {} {} {} {} {} }" CRLF
+	end
+    end
+end
+
+"}" CRLF
+"}" CRLF
+"reference_frame " outStart CRLF
+"name SynthEyes_Tracker4" CRLF
+"selected true" CRLF
+"}" CRLF
+
+// Returns 1 and sets mapx/mapy when the sample is usable.
+function MapC(tk)
+	if (export3D)
+	if (tk.isSolved && tk.inFront)
+	    mapx = (0.5*tk.pu + 0.5) * (wid - 1)
+	    mapy = (0.5 - 0.5*tk.pv) * (hei - 1)
+	    return 1
+	end
+	return 0
+    elseif (tk.valid)
+	mapx = (0.5*tk.u + 0.5) * (wid - 1)
+	mapy = (0.5 - 0.5*tk.v) * (hei - 1)
+	if (mapx >= 0 && mapy >= 0 && mapx < wid && mapy < hei)
+	    return 1
+	end
+    end
+    return 0
+end
